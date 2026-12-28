@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG Assistant</title>
+<style>
+  :root { --bg:#f3f4fb; --panel:rgba(255,255,255,.78); --solid:#fff; --ink:#171a2e; --muted:#6a6f8c; --line:rgba(110,115,170,.22);
+    --brand:#6366f1; --grad:linear-gradient(135deg,#6366f1,#a855f7 55%,#ec4899); --soft:rgba(99,102,241,.10); --shadow:0 12px 34px rgba(60,60,120,.12); }
+  [data-theme=dark] { --bg:#0b0c16; --panel:rgba(26,28,48,.72); --solid:#1b1e36; --ink:#eceefb; --muted:#9a9ebb; --line:rgba(140,145,210,.18);
+    --brand:#8b8dff; --soft:rgba(139,141,255,.14); --shadow:0 12px 34px rgba(0,0,0,.4); }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(900px 520px at 8% -8%,rgba(99,102,241,.28),transparent),radial-gradient(760px 420px at 100% 0,rgba(236,72,153,.20),transparent),var(--bg); background-attachment:fixed; }
+  .app { display:grid; grid-template-columns:272px 1fr; min-height:100vh; }
+  .side { position:sticky; top:0; height:100vh; overflow-y:auto; padding:22px 18px; display:flex; flex-direction:column; gap:20px; background:var(--panel); backdrop-filter:blur(18px); border-right:1px solid var(--line); }
+  .brand { display:flex; gap:12px; align-items:center; } .brand small { display:block; color:var(--muted); font-size:12px; }
+  .logo { width:42px; height:42px; border-radius:13px; background:var(--grad); color:#fff; display:grid; place-items:center; font-size:20px; box-shadow:0 8px 20px rgba(139,92,246,.45); }
+  nav { display:flex; flex-direction:column; gap:6px; }
+  .nav { display:flex; align-items:center; gap:10px; padding:11px 14px; border:0; border-radius:12px; background:none; color:var(--ink); font:inherit; font-weight:600; cursor:pointer; text-align:left; transition:.2s; }
+  .nav:hover { background:var(--soft); } .nav.on { background:var(--grad); color:#fff; box-shadow:0 8px 20px rgba(139,92,246,.35); }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .stats div { background:var(--soft); border-radius:12px; padding:10px 12px; } .stats b { display:block; font-size:20px; } .stats span { font-size:12px; color:var(--muted); }
+  .side-foot { margin-top:auto; display:flex; flex-direction:column; gap:8px; } .side-foot p { margin:4px 2px 0; font-size:12px; }
+  .btn { border:1px solid var(--line); background:var(--solid); color:var(--ink); border-radius:11px; padding:9px 14px; font:inherit; font-weight:600; cursor:pointer; transition:.2s; }
+  .btn:hover { border-color:var(--brand); color:var(--brand); }
+  .gpu { display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--solid); }
+  .gpu-row { display:flex; align-items:center; gap:8px; font-size:14px; } .gpu p { margin:0; font-size:12px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#9ca3af; flex:none; }
+  .dot.on { background:#22c55e; box-shadow:0 0 0 4px rgba(34,197,94,.2); } .dot.off { background:#ef4444; }
+  main { padding:30px clamp(16px,4vw,48px) 40px; max-width:1000px; width:100%; margin:auto; }
+  .pane h2 { margin:0; font-size:26px; letter-spacing:-.02em; } .pane > p { margin:2px 0 18px; color:var(--muted); }
+  .card { background:var(--panel); backdrop-filter:blur(14px); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:var(--shadow); }
+  .card h3 { margin:0 0 12px; font-size:16px; }
+  .drop { display:flex; gap:14px; align-items:center; border:2px dashed var(--line); border-radius:14px; padding:14px 18px; cursor:pointer; transition:.2s; }
+  .drop:hover, .drop.over { border-color:var(--brand); background:var(--soft); transform:translateY(-1px); }
+  .drop input { display:none; } .drop small { display:block; color:var(--muted); }
+  .drop-ico { width:42px; height:42px; border-radius:12px; background:var(--soft); color:var(--brand); display:grid; place-items:center; font-size:20px; flex:none; }
+  .muted { color:var(--muted); font-size:13px; } .hidden { display:none !important; }
+  .msgs { height:min(52vh,520px); overflow-y:auto; padding:4px 4px 12px; scroll-behavior:smooth; }
+  .msgs.short { height:360px; }
+  .empty { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:6px; padding:10px; }
+  .orb { width:58px; height:58px; border-radius:50%; background:var(--grad); color:#fff; display:grid; place-items:center; font-size:26px; animation:float 3s ease-in-out infinite; box-shadow:0 12px 28px rgba(139,92,246,.45); }
+  @keyframes float { 50% { transform:translateY(-6px); } } .empty h3 { margin:10px 0 0; font-size:20px; } .empty p { margin:0 0 10px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:640px; }
+  .chip { border:1px solid var(--line); background:var(--solid); color:var(--ink); border-radius:99px; padding:7px 14px; font:inherit; font-size:13px; cursor:pointer; transition:.2s; }
+  .chip:hover { border-color:var(--brand); color:var(--brand); transform:translateY(-1px); }
+  .m { display:flex; gap:10px; margin:14px 0; animation:pop .25s ease; } .m.user { flex-direction:row-reverse; }
+  @keyframes pop { from { opacity:0; transform:translateY(8px); } }
+  .av { width:34px; height:34px; border-radius:11px; flex:none; display:grid; place-items:center; font-size:12px; font-weight:700; background:var(--soft); color:var(--brand); }
+  .m.bot .av { background:var(--grad); color:#fff; }
+  .bubble { max-width:min(100%,720px); padding:11px 15px; border-radius:16px; background:var(--solid); border:1px solid var(--line); min-width:0; }
+  .m.user .bubble { background:var(--grad); color:#fff; border:0; border-bottom-right-radius:5px; } .m.bot .bubble { border-top-left-radius:5px; }
+  .md p { margin:.4em 0; } .md > :first-child { margin-top:0; } .md ul, .md ol { padding-left:22px; }
+  .md table { border-collapse:collapse; margin:10px 0; display:block; overflow-x:auto; border-radius:10px; }
+  .md th, .md td { border:1px solid var(--line); padding:7px 12px; text-align:left; } .md th { background:var(--soft); }
+  .md pre { background:var(--soft); padding:10px; border-radius:10px; overflow-x:auto; } .md code { font-size:13px; }
+  .md .mermaid { text-align:center; padding:10px; overflow-x:auto; background:var(--soft); border-radius:12px; margin:8px 0; }
+  .dots i { display:inline-block; width:8px; height:8px; margin:3px 2px; border-radius:50%; background:var(--brand); animation:b 1s infinite; } .dots i:nth-child(2) { animation-delay:.15s; } .dots i:nth-child(3) { animation-delay:.3s; }
+  @keyframes b { 0%,80%,100% { opacity:.25; transform:scale(.7); } 40% { opacity:1; transform:scale(1); } }
+  .warn { background:#fff4e0; color:#7a4a00; border:1px solid #f1d49a; padding:9px 12px; border-radius:10px; font-size:13px; margin-bottom:6px; }
+  .note { font-size:12px; color:var(--muted); margin-top:6px; }
+  .tools { display:flex; gap:6px; margin-top:8px; }
+  .tiny { border:1px solid var(--line); background:none; color:var(--muted); border-radius:8px; padding:3px 9px; font:inherit; font-size:12px; cursor:pointer; } .tiny:hover { color:var(--brand); border-color:var(--brand); }
+  details.src { margin-top:10px; font-size:13px; } details.src summary { cursor:pointer; color:var(--brand); font-weight:600; }
+  .s { border-left:3px solid var(--brand); padding:6px 12px; margin:8px 0; color:var(--muted); background:var(--soft); border-radius:0 10px 10px 0; } .s b { color:var(--ink); }
+  .composer { display:flex; gap:8px; padding-top:12px; border-top:1px solid var(--line); }
+  .composer input, .field { flex:1; min-width:0; padding:13px 16px; border-radius:14px; border:1px solid var(--line); background:var(--solid); color:var(--ink); font:inherit; outline:none; transition:.2s; }
+  .composer input:focus, .field:focus { border-color:var(--brand); box-shadow:0 0 0 4px var(--soft); }
+  .send { border:0; border-radius:14px; padding:0 22px; background:var(--grad); color:#fff; font:inherit; font-weight:700; cursor:pointer; box-shadow:0 8px 20px rgba(139,92,246,.35); transition:.2s; } .send:hover { transform:translateY(-1px); } .send:disabled { opacity:.5; cursor:wait; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:14px; margin-top:14px; }
+  .tile { border:1px solid var(--line); border-radius:14px; overflow:hidden; background:var(--solid); transition:.2s; animation:pop .3s ease; } .tile:hover { transform:translateY(-3px); box-shadow:var(--shadow); }
+  .tile img { width:100%; height:130px; object-fit:cover; display:block; }
+  .tile div { padding:9px 11px; font-size:13px; display:flex; flex-direction:column; gap:6px; } .tile b { word-break:break-all; }
+  .badge { align-self:flex-start; background:var(--soft); color:var(--brand); border-radius:99px; padding:1px 9px; font-size:12px; font-weight:600; }
+  video { width:100%; max-height:420px; border-radius:14px; background:#000; display:block; }
+  #toasts { position:fixed; right:18px; bottom:18px; display:flex; flex-direction:column; gap:8px; z-index:50; }
+  .toast { background:var(--solid); border:1px solid var(--line); border-left:4px solid var(--brand); padding:10px 16px; border-radius:12px; box-shadow:var(--shadow); animation:pop .25s ease; transition:.4s; } .toast.err { border-left-color:#ef4444; } .toast.out { opacity:0; transform:translateX(20px); }
+  @media (max-width:800px) { .app { grid-template-columns:1fr; } .side { position:static; height:auto; flex-direction:row; flex-wrap:wrap; align-items:center; padding:12px; gap:10px; }
+    nav { flex-direction:row; } .stats, .side-foot p, .gpu p { display:none; } .side-foot { margin:0 0 0 auto; flex-direction:row; } }
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="brand"><div class="logo">&#10022;</div><div><b>RAG Assistant</b><small id="brand-sub">Documents · Images · Videos</small></div></div>
+  <nav>
+    <button class="nav on" data-tab="docs">&#128196; Documents</button>
+    <button class="nav" data-tab="imgs">&#128444;&#65039; Images</button>
+    <button class="nav" data-tab="vids">&#127916; Videos</button>
+  </nav>
+  <div class="stats"><div><b id="s-pdf">0</b><span>documents</span></div><div><b id="s-chunks">0</b><span>text chunks</span></div><div><b id="s-img">0</b><span>images</span></div><div><b id="s-vid">0</b><span>videos</span></div></div>
+  <div class="gpu" id="gpu">
+    <div class="gpu-row"><span class="dot" id="gpu-dot"></span><b id="gpu-text">AI: checking...</b></div>
+    <button class="btn" id="gpu-btn">&#9889; Start GPU</button>
+    <p class="muted" id="gpu-help"></p>
+  </div>
+  <div class="side-foot">
+    <button class="btn" id="new-chat">&#65291; New chat</button><button class="btn" id="theme">&#9680; Theme</button>
+    <p class="muted">The assistant remembers your last questions until you refresh the page or start a new chat.</p>
+  </div>
+</aside>
+
+<main>
+  <section id="docs" class="pane">
+    <h2>Chat with your documents</h2><p>Ask follow-up questions, request tables, diagrams and calculations.</p>
+    <label class="drop card" id="drop-pdf"><input type="file" id="in-pdf" accept=".pdf,.docx,.txt,.md,.csv" multiple>
+      <span class="drop-ico">&#8679;</span><span><b>Drop documents here or click to upload</b><small>PDF, Word (.docx), TXT, MD, CSV · many files at once</small></span></label>
+    <div class="card"><div class="msgs" id="chat-docs"></div>
+      <form class="composer" id="form-docs"><input id="in-docs" autocomplete="off" placeholder="Ask anything about your documents..."><button class="send">Send &#10148;</button></form></div>
+  </section>
+
+  <section id="imgs" class="pane hidden">
+    <h2>Image search</h2><p>Find pictures by describing them, or by showing a similar one.</p>
+    <label class="drop card" id="drop-img"><input type="file" id="in-img" accept="image/*" multiple>
+      <span class="drop-ico">&#8679;</span><span><b>Drop images here or click to add them to your library</b><small>PNG, JPG, WEBP</small></span></label>
+    <div class="card">
+      <form id="img-form" class="row"><input class="field" id="img-query" placeholder="Describe it, e.g. a girl in a pink dress">
+        <label class="btn" style="display:flex;align-items:center;cursor:pointer">&#128247; Search by picture<input type="file" id="img-file" accept="image/*" hidden></label>
+        <button class="send" style="padding:12px 22px">Search</button></form>
+      <p class="muted" id="img-file-name"></p>
+      <div class="grid" id="img-results"></div>
+      <div id="img-ask" class="hidden"><hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+        <b>Ask AI about <span id="picked"></span></b>
+        <form class="row" id="ask-img-form" style="margin-top:8px"><input class="field" id="img-question" value="What is in this image?"><button class="send" style="padding:12px 22px">Ask</button></form>
+        <div id="img-answer"></div></div>
+    </div>
+  </section>
+
+  <section id="vids" class="pane hidden">
+    <h2>Video search</h2><p>Find a moment by what you can see, or ask about what is said.</p>
+    <label class="drop card" id="drop-vid"><input type="file" id="in-vid" accept="video/*,.mkv,.avi" multiple>
+      <span class="drop-ico">&#8679;</span><span><b>Drop videos here or click to upload</b><small>Indexed by picture (a frame every 5 s) and by speech (English) · long videos take a few minutes</small></span></label>
+    <div class="card hidden" id="player-box"><video id="player" controls></video></div>
+    <div class="card"><h3>&#128065;&#65039; Find a moment by what you can see</h3>
+      <form class="row" id="vid-form"><input class="field" id="vid-query" placeholder="Describe a scene, e.g. a slide with four boxes connected by arrows"><button class="send" style="padding:12px 22px">Search</button></form>
+      <div class="grid" id="vid-results"></div>
+      <div id="vid-ask" class="hidden"><hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+        <b>Ask AI about the frame at <span id="vid-picked"></span></b>
+        <form class="row" id="ask-frame-form" style="margin-top:8px"><input class="field" id="frame-question" value="What is in this image?"><button class="send" style="padding:12px 22px">Ask</button></form>
+        <div id="frame-answer"></div></div></div>
+    <div class="card"><h3>&#127908; Ask about what is said in the videos</h3><div class="msgs short" id="chat-vids"></div>
+      <form class="composer" id="form-vids"><input id="in-vids" autocomplete="off" placeholder="e.g. Where does the speaker explain microservices?"><button class="send">Send &#10148;</button></form></div>
+  </section>
+</main>
+</div>
+<div id="toasts"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script src="config.js"></script>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const newId = () => crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
+let sessionId = newId(); // a new page load = a new chat memory
+const CFG = window.APP_CONFIG || {};
+const API = (CFG.API_BASE || '').replace(/\/$/, ''); // empty = same server as this page
+async function api(url, opt) { const r = await fetch(API + url, opt); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j; }
+function toast(msg, kind = '') { const t = el('div', 'toast ' + kind, msg); $('#toasts').append(t); setTimeout(() => t.classList.add('out'), 3500); setTimeout(() => t.remove(), 4000); }
+
+// ----- theme -----
+function setTheme(t) { document.documentElement.dataset.theme = t; if (window.mermaid) mermaid.initialize({ startOnLoad: false, theme: t === 'dark' ? 'dark' : 'default' }); }
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+$('#theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+// ----- markdown + diagrams -----
+function fixMermaid(code) {
+  let c = code.trim().replace(/\[([^\]\n]*)\]/g, (m, t) => '["' + t.replace(/["`]/g, '') + '"]').replace(/([^-<.=])->(?!>)/g, '$1-->');
+  if (!/^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|mindmap|journey)/.test(c)) c = 'flowchart TD\n' + c;
+  return c;
+}
+let diagramCount = 0;
+async function renderMarkdown(box, text) {
+  // If the CDN scripts are blocked (offline or a strict network), still show the answer as plain text
+  if (!window.marked || !window.DOMPurify) { box.textContent = text; return; }
+  box.innerHTML = DOMPurify.sanitize(marked.parse(text));
+  for (const code of [...box.querySelectorAll('pre code.language-mermaid')]) {
+    const pre = code.parentElement, src = fixMermaid(code.textContent), id = 'diagram' + (diagramCount++);
+    try {
+      if ((await mermaid.parse(src, { suppressErrors: true })) === false) throw new Error('bad syntax');
+      const { svg } = await mermaid.render(id, src);
+      const holder = el('div', 'mermaid'); holder.innerHTML = svg; pre.replaceWith(holder);
+    } catch (e) {
+      document.getElementById('d' + id)?.remove();
+      pre.insertAdjacentHTML('beforebegin', '<p class="note">The diagram could not be drawn, so its code is shown instead.</p>');
+    }
+  }
+}
+
+// ----- navigation, stats, uploads -----
+$$('.nav').forEach(n => n.onclick = () => {
+  $$('.nav').forEach(x => x.classList.toggle('on', x === n));
+  ['docs', 'imgs', 'vids'].forEach(id => $('#' + id).classList.toggle('hidden', n.dataset.tab !== id));
+});
+async function refreshStats() {
+  const s = await api('/api/stats');
+  $('#s-pdf').textContent = s.pdfs; $('#s-chunks').textContent = s.chunks; $('#s-img').textContent = s.images; $('#s-vid').textContent = s.videos;
+}
+// ---- AI status ----
+// Visitors only see a small status light. The Start GPU button is for the owner:
+// it shows on localhost, or after opening the site once with ?admin=1 (use ?admin=0 to hide it again).
+let gpuWaiting = false;
+const ADMIN = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('admin');
+    if (q === '1') localStorage.setItem('admin', '1');
+    if (q === '0') localStorage.removeItem('admin');
+    return localStorage.getItem('admin') === '1' || ['localhost', '127.0.0.1'].includes(location.hostname);
+  } catch { return ['localhost', '127.0.0.1'].includes(location.hostname); }
+})();
+async function checkGpu() {
+  let ok = false, via = '';
+  try { const r = await api('/api/llm-status'); ok = r.connected; via = r.via; } catch {}
+  const colab = ok && via === 'colab', cloud = ok && via === 'api';
+  $('#gpu-dot').className = 'dot ' + (ok ? 'on' : 'off');
+  $('#gpu-text').textContent = !ok ? 'AI is resting' : cloud ? 'AI is ready' : colab ? 'AI: Colab GPU connected' : 'AI: connected (this computer)';
+  $('#gpu-btn').style.display = ADMIN && !cloud ? '' : 'none';
+  $('#gpu-btn').innerHTML = !ok ? '&#9889; Start GPU' : colab ? '&#8635; Restart GPU' : '&#9889; Use Colab GPU instead';
+  if (!ok && !ADMIN) $('#gpu-help').textContent = 'Search still works. Answers come back when the AI is switched on.';
+  else if (ok || !gpuWaiting) $('#gpu-help').textContent = '';
+  if (colab && gpuWaiting) { gpuWaiting = false; toast('GPU connected. You can ask questions now.'); }
+}
+$('#gpu-btn').onclick = () => {
+  gpuWaiting = true;
+  if (CFG.COLAB_URL) window.open(CFG.COLAB_URL, '_blank', 'noopener');
+  $('#gpu-help').textContent = CFG.COLAB_URL
+    ? 'In the Colab tab click Runtime > Run all. The first start takes about 10 to 15 minutes. This light turns green by itself.'
+    : 'Open your Colab notebook and click Runtime > Run all. (Set COLAB_URL in public/config.js to open it from here.)';
+  checkGpu();
+};
+(async function gpuLoop() { await checkGpu(); setTimeout(gpuLoop, gpuWaiting ? 8000 : 30000); })();
+
+// Hide tabs for features that are switched off on the server
+api('/api/config').then(c => {
+  const off = (tab, stat) => { $(`.nav[data-tab="${tab}"]`).style.display = 'none'; if (stat) $(stat).parentElement.style.display = 'none'; };
+  if (!c.videos) off('vids', '#s-vid');
+  if (!c.images) off('imgs', '#s-img');
+  $('#brand-sub').textContent = ['Documents', c.images && 'Images', c.videos && 'Videos'].filter(Boolean).join(' · ');
+}).catch(() => {});
+
+function setupUpload(dropSel, inputSel, slow) {
+  const drop = $(dropSel), input = $(inputSel);
+  const send = async files => {
+    if (!files.length) return;
+    toast(`Indexing ${files.length} file(s)...` + (slow ? ' videos can take several minutes, watch the terminal.' : ''));
+    const fd = new FormData(); [...files].forEach(f => fd.append('files', f));
+    try { await api('/api/upload', { method: 'POST', body: fd }); toast('Done. Your files are now searchable.'); refreshStats(); }
+    catch (e) { toast('Upload failed: ' + e.message, 'err'); }
+  };
+  input.onchange = () => { send(input.files); input.value = ''; };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); send(e.dataTransfer.files); };
+}
+setupUpload('#drop-pdf', '#in-pdf'); setupUpload('#drop-img', '#in-img'); setupUpload('#drop-vid', '#in-vid', true);
+
+function playAt(file, time) {
+  const v = $('#player'), url = API + '/videos/' + encodeURIComponent(file);
+  $('#player-box').classList.remove('hidden');
+  if (!v.src.endsWith(url)) { v.src = url; v.onloadedmetadata = () => { v.currentTime = time; v.play(); }; } else { v.currentTime = time; v.play(); }
+  $('#player-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ----- chat (used by Documents and Videos) -----
+const resets = [];
+function setupChat(p, url, intro, sourceNode) {
+  const msgs = $('#chat-' + p), form = $('#form-' + p), input = $('#in-' + p);
+  const reset = () => {
+    const e = el('div', 'empty'); e.append(el('div', 'orb', '\u2726'), el('h3', '', intro.title), el('p', 'muted', intro.sub));
+    const row = el('div', 'chips');
+    intro.ideas.forEach(t => { const b = el('button', 'chip', t); b.type = 'button'; b.onclick = () => { input.value = t; form.requestSubmit(); }; row.append(b); });
+    e.append(row); msgs.replaceChildren(e);
+  };
+  const add = role => { const m = el('div', 'm ' + role), b = el('div', 'bubble'); m.append(el('div', 'av', role === 'user' ? 'You' : '\u2726'), b); msgs.append(m); return b; };
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const q = input.value.trim(); if (!q) return;
+    msgs.querySelector('.empty')?.remove();
+    const btn = form.querySelector('button'); btn.disabled = true; input.value = '';
+    add('user').textContent = q;
+    const bot = add('bot'); bot.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>'; msgs.scrollTop = msgs.scrollHeight;
+    try {
+      const r = await api(url, post({ question: q, sessionId }));
+      bot.replaceChildren();
+      if (r.warning) bot.append(el('div', 'warn', r.warning));
+      if (r.answer) {
+        const md = el('div', 'md'); bot.append(md); await renderMarkdown(md, r.answer);
+        const copy = el('button', 'tiny', 'Copy'); copy.onclick = () => { navigator.clipboard.writeText(r.answer); copy.textContent = 'Copied'; };
+        bot.append(el('div', 'tools')); bot.lastChild.append(copy);
+      }
+      if (r.searchedFor) bot.append(el('div', 'note', 'Searched for: ' + r.searchedFor));
+      if (r.sources.length) {
+        const d = el('details', 'src'); d.append(el('summary', '', r.sources.length + ' sources used')); r.sources.forEach(s => d.append(sourceNode(s))); bot.append(d);
+      }
+    } catch (err) { bot.replaceChildren(el('div', 'warn', 'Error: ' + err.message)); }
+    btn.disabled = false; msgs.scrollTop = msgs.scrollHeight; input.focus();
+  };
+  resets.push(reset); reset();
+}
+const docSource = s => { const d = el('div', 's'); d.append(el('b', '', s.file), ' \u00B7 match ' + s.score.toFixed(2), el('div', '', s.text.slice(0, 220) + '...')); return d; };
+const videoSource = s => {
+  const d = el('div', 's'), b = el('button', 'tiny', '\u25B6 ' + mmss(s.time)); b.type = 'button'; b.onclick = () => playAt(s.file, s.time);
+  d.append(el('b', '', s.file + ' '), b, ' match ' + s.score.toFixed(2), el('div', '', s.text.slice(0, 220) + '...')); return d;
+};
+setupChat('docs', '/api/ask-docs', { title: 'Ask your documents anything', sub: 'I remember the conversation, so you can ask follow-ups.',
+  ideas: ['Compare monolith and microservices in a table', 'Draw a flowchart of a CI/CD pipeline', 'What is the difference between merge and rebase?', 'How do I prevent SQL injection?'] }, docSource);
+setupChat('vids', '/api/ask-videos', { title: 'Ask about what is said', sub: 'Answers come from the speech in your videos, with timestamps.',
+  ideas: ['What are the four events in Scrum?', 'When should I not use rebase?', 'What is a canary release?'] }, videoSource);
+$('#new-chat').onclick = () => { sessionId = newId(); resets.forEach(r => r()); toast('New chat started'); };
+
+// ----- images -----
+let picked = null;
+$('#img-file').onchange = e => { $('#img-file-name').textContent = e.target.files[0] ? 'Searching with picture: ' + e.target.files[0].name : ''; };
+$('#img-form').onsubmit = async e => {
+  e.preventDefault();
+  const file = $('#img-file').files[0], text = $('#img-query').value.trim(); if (!file && !text) return;
+  const fd = new FormData(); if (file) fd.append('image', file); else fd.append('query', text);
+  const grid = $('#img-results'); grid.replaceChildren(el('p', 'muted', 'Searching...'));
+  try {
+    const { results } = await api('/api/search-images', { method: 'POST', body: fd });
+    grid.replaceChildren(...results.map(r => {
+      const t = el('div', 'tile'), img = el('img'); img.src = API + '/images/' + encodeURIComponent(r.file);
+      const info = el('div'); info.append(el('b', '', r.file), el('span', 'badge', 'match ' + r.score.toFixed(2)));
+      const b = el('button', 'tiny', 'Ask AI about this'); b.type = 'button';
+      b.onclick = () => { picked = r.file; $('#picked').textContent = r.file; $('#img-ask').classList.remove('hidden'); $('#img-answer').replaceChildren(); };
+      info.append(b); t.append(img, info); return t;
+    }));
+    if (!results.length) grid.append(el('p', 'muted', 'No images yet. Add some above first.'));
+  } catch (err) { grid.replaceChildren(el('p', 'muted', 'Error: ' + err.message)); }
+};
+$('#ask-img-form').onsubmit = async e => {
+  e.preventDefault(); const out = $('#img-answer'); out.replaceChildren(el('div', 'note', 'The AI is looking at the image...'));
+  try { const box = el('div', 'bubble md'); out.replaceChildren(box); await renderMarkdown(box, (await api('/api/ask-image', post({ file: picked, question: $('#img-question').value }))).answer); }
+  catch (err) { out.replaceChildren(el('div', 'warn', 'AI model not reachable: ' + err.message)); }
+};
+
+// ----- videos: find a moment -----
+let pickedFrame = null;
+$('#vid-form').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('#vid-query').value.trim(); if (!text) return;
+  const grid = $('#vid-results'); grid.replaceChildren(el('p', 'muted', 'Searching...'));
+  try {
+    const { results } = await api('/api/search-videos', post({ query: text }));
+    grid.replaceChildren(...results.map(r => {
+      const t = el('div', 'tile'), img = el('img'); img.src = API + `/frames/${encodeURIComponent(r.folder)}/${r.frame}`; img.style.cursor = 'pointer'; img.onclick = () => playAt(r.file, r.time);
+      const info = el('div'); info.append(el('b', '', r.file), el('span', 'badge', 'at ' + mmss(r.time) + ' \u00B7 match ' + r.score.toFixed(2)));
+      const play = el('button', 'tiny', '\u25B6 Play from ' + mmss(r.time)); play.type = 'button'; play.onclick = () => playAt(r.file, r.time);
+      const ask = el('button', 'tiny', 'Ask AI about this frame'); ask.type = 'button';
+      ask.onclick = () => { pickedFrame = r; $('#vid-picked').textContent = r.file + ' ' + mmss(r.time); $('#vid-ask').classList.remove('hidden'); $('#frame-answer').replaceChildren(); };
+      info.append(play, ask); t.append(img, info); return t;
+    }));
+    if (!results.length) grid.append(el('p', 'muted', 'No videos yet. Upload one above first.'));
+  } catch (err) { grid.replaceChildren(el('p', 'muted', 'Error: ' + err.message)); }
+};
+$('#ask-frame-form').onsubmit = async e => {
+  e.preventDefault(); const out = $('#frame-answer'); out.replaceChildren(el('div', 'note', 'The AI is looking at the frame...'));
+  try { const box = el('div', 'bubble md'); out.replaceChildren(box); await renderMarkdown(box, (await api('/api/ask-frame', post({ folder: pickedFrame.folder, frame: pickedFrame.frame, question: $('#frame-question').value }))).answer); }
+  catch (err) { out.replaceChildren(el('div', 'warn', 'AI model not reachable: ' + err.message)); }
+};
+// On free hosting the server sleeps when unused; keep retrying while it wakes up
+(async function boot(n = 0) {
+  try { await refreshStats(); }
+  catch { if (n < 15) { if (n === 0) toast('The server is waking up (free hosting). This can take up to a minute...'); setTimeout(() => boot(n + 1), 6000); } }
+})();
+</script>
+</body>
+</html>

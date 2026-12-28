@@ -1,0 +1,9 @@
+node_modules/
+.env
+# Big local-only media (video feature is off on the deployed server)
+data/videos/
+data/frames/
+data/images/
+# Keep data/pdfs and data/index.json in Git: the deployed demo starts fast with them
+data/index.full.json
+data/pdfs/ARTIFICIAL INTELLIGENCE.docx
