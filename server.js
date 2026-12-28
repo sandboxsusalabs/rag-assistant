@@ -11,6 +11,7 @@ import { extractText, DOC_EXT } from "./extract.js";
 
 const PORT = process.env.PORT || 3000;
 let llmUrl = process.env.OLLAMA_URL || "http://localhost:11434"; // the Colab notebook updates this at runtime
+let llmGpu = ""; // GPU name reported by the Colab notebook (for display only)
 // Which AI answers the questions:
 //   "ollama" (default) = your own computer or a Colab GPU
 //   "openai" = any cloud service with an OpenAI-compatible API (Gemini, Groq, OpenRouter...). Always on, nobody has to start anything.
@@ -311,7 +312,7 @@ const llmReachable = async () => {
   try { return (await fetch(`${llmUrl}/api/tags`, { signal: AbortSignal.timeout(4000) })).ok; } catch { return false; }
 };
 app.get("/api/llm-status", wrap(async (req, res) => {
-  res.json({ connected: await llmReachable(), via: useApi ? "api" : llmUrl.includes("trycloudflare.com") ? "colab" : "local" });
+  res.json({ connected: await llmReachable(), via: useApi ? "api" : llmUrl.includes("trycloudflare.com") ? "colab" : "local", gpu: llmGpu });
 }));
 
 // The Colab notebook calls this every minute with its fresh tunnel link, so nobody has to paste links by hand.
@@ -324,6 +325,7 @@ app.post("/api/admin/llm-url", (req, res) => {
   if (!same(token, ADMIN_TOKEN)) return res.status(401).json({ error: "Wrong token." });
   if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?$/i.test(String(url))) return res.status(400).json({ error: "Only trycloudflare.com links are accepted." });
   llmUrl = String(url).replace(/\/$/, "");
+  llmGpu = String(req.body.gpu || "").replace(/[^\w .()\-]/g, "").slice(0, 40);
   res.json({ ok: true });
 });
 

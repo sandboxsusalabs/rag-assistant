@@ -214,11 +214,11 @@ const ADMIN = (() => {
   } catch { return ['localhost', '127.0.0.1'].includes(location.hostname); }
 })();
 async function checkGpu() {
-  let ok = false, via = '';
-  try { const r = await api('/api/llm-status'); ok = r.connected; via = r.via; } catch {}
+  let ok = false, via = '', gpu = '';
+  try { const r = await api('/api/llm-status'); ok = r.connected; via = r.via; gpu = r.gpu || ''; } catch {}
   const colab = ok && via === 'colab', cloud = ok && via === 'api';
   $('#gpu-dot').className = 'dot ' + (ok ? 'on' : 'off');
-  $('#gpu-text').textContent = !ok ? 'AI is resting' : cloud ? 'AI is ready' : colab ? 'AI: Colab GPU connected' : 'AI: connected (this computer)';
+  $('#gpu-text').textContent = !ok ? 'AI is resting' : cloud ? 'AI is ready' : colab ? ('AI: Colab GPU' + (gpu ? ' (' + gpu + ')' : '') + ' connected') : 'AI: connected (this computer)';
   $('#gpu-btn').style.display = ADMIN && !cloud ? '' : 'none';
   $('#gpu-btn').innerHTML = !ok ? '&#9889; Start GPU' : colab ? '&#8635; Restart GPU' : '&#9889; Use Colab GPU instead';
   if (!ok && !ADMIN) $('#gpu-help').textContent = 'Search still works. Answers come back when the AI is switched on.';
